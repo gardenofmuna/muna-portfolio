@@ -138,7 +138,10 @@
   transform-origin: 0 0;
 }
 
-.cv-float[data-moving] {
+/* Always on its own layer. Promoting it only while it moves switches the
+   type between layer and page rendering on every scroll, which reads as
+   the text blurring and then sharpening. */
+.cv-float {
   will-change: transform;
 }
 
