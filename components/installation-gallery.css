@@ -103,6 +103,7 @@
   padding: 0;
   margin: 0;
   transform-origin: center center;
+  opacity: var(--card-fade, 1);
   will-change: transform;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;

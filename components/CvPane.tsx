@@ -401,6 +401,11 @@ function usePaperMotion(
     const angles = new Array<number>(WIND_STRIPS).fill(0);
     const velocities = new Array<number>(WIND_STRIPS).fill(0);
 
+    /* Pivot frozen for the whole curl (set on its first frame, cleared
+       once the sheet is flat), so the type is not re-rastered. */
+    let curlOrigin: string | null = null;
+    let curlShadowOrigin: string | null = null;
+
     const render = (scrollTop: number) => {
       const curl = state.curl;
       const lag = clamp(scrollTop - trail, -TRAIL_MAX, TRAIL_MAX);
@@ -411,12 +416,19 @@ function usePaperMotion(
       /* Perspective only while the sheet is still uncurling. After that,
          Chrome only translates the page — a 3D tilt is what breaks it into
          white lines. Safari keeps the wind tilt; its bands are the full
-         sheet and do not tile. */
+         sheet and do not tile.
+         The pivot stays put for the whole curl. Moving transform-origin
+         with the scroll re-rasters the type, so it blurs and sharpens
+         on the way down. */
       const curling = curl > 0.002;
       const safariWind = safari && sheet.hasAttribute("data-wind") && !curling;
       let transform: string;
       if (curling || safariWind) {
-        const origin = `50% ${pivotY(scrollTop).toFixed(1)}px`;
+        if (!curlOrigin) {
+          const pivot = pivotY(scrollTop);
+          curlOrigin = `50% ${pivot.toFixed(1)}px`;
+          curlShadowOrigin = `50% ${(pivot + SHADOW_OUT).toFixed(1)}px`;
+        }
         const rotX = curling ? curl * 24 : wind * 2;
         const rotY = curling ? curl * -32 + swayY : swayY;
         transform =
@@ -425,9 +437,15 @@ function usePaperMotion(
           `rotateX(${rotX.toFixed(3)}deg) ` +
           `rotateY(${rotY.toFixed(3)}deg) ` +
           `scale(${state.scale.toFixed(4)})`;
-        mover.style.transformOrigin = origin;
-        shadow.style.transformOrigin = `50% ${(pivotY(scrollTop) + SHADOW_OUT).toFixed(1)}px`;
+        mover.style.transformOrigin = curling
+          ? curlOrigin!
+          : `50% ${pivotY(scrollTop).toFixed(1)}px`;
+        shadow.style.transformOrigin = curling
+          ? curlShadowOrigin!
+          : `50% ${(pivotY(scrollTop) + SHADOW_OUT).toFixed(1)}px`;
       } else {
+        curlOrigin = null;
+        curlShadowOrigin = null;
         transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${state.scale.toFixed(4)})`;
         mover.style.removeProperty("transform-origin");
         shadow.style.removeProperty("transform-origin");

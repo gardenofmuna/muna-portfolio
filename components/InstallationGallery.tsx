@@ -80,6 +80,14 @@ function scaleForDistance(dist: number) {
   return FAR_SCALE * Math.max(0, 1 - (d - 2));
 }
 
+/** Fade a card out before the 3-slot window drops it, so it never pops. */
+function fadeForDistance(dist: number) {
+  const d = Math.abs(dist);
+  if (d <= 1.02) return 1;
+  if (d >= 1.42) return 0;
+  return 1 - (d - 1.02) / 0.4;
+}
+
 function easeOutCubic(t: number) {
   return 1 - (1 - t) ** 3;
 }
@@ -189,12 +197,23 @@ export function InstallationGallery({
   }, []);
 
   useEffect(() => {
-    if (!visible) {
-      window.cancelAnimationFrame(animRef.current);
-      lastTapRef.current = null;
-      targetRef.current = null;
-      progressRef.current = 0;
-      setProgress(0);
+    if (visible) return;
+    /* Keep the card the visitor left on. Resetting to the first hero and
+       animating back is the scroll that plays itself when the dial returns. */
+    window.cancelAnimationFrame(animRef.current);
+    lastTapRef.current = null;
+    const resting = Math.round(targetRef.current ?? progressRef.current);
+    targetRef.current = null;
+    wheelGestureRef.current = {
+      sum: 0,
+      locked: false,
+      lastEvent: 0,
+      lastStep: 0,
+      lastAbs: 0,
+    };
+    if (progressRef.current !== resting) {
+      progressRef.current = resting;
+      setProgress(resting);
     }
   }, [visible]);
 
@@ -238,17 +257,15 @@ export function InstallationGallery({
 
   useLayoutEffect(() => {
     if (!visible || !focusShowId) return;
+    /* Only the hero handoff may move the strip, and it snaps — playing
+       animateTo when the dial brings the gallery back scrolls on its own. */
+    if (!closing && !exiting) return;
     const i = INSTALLATION_SHOWS.findIndex((s) => s.id === focusShowId);
     if (i < 0) return;
-    /* Handoff needs the active card already in the center slot. */
-    if (closing || exiting) {
-      window.cancelAnimationFrame(animRef.current);
-      targetRef.current = null;
-      paint(i);
-      return;
-    }
-    animateTo(i);
-  }, [animateTo, closing, exiting, focusShowId, visible]);
+    window.cancelAnimationFrame(animRef.current);
+    targetRef.current = null;
+    paint(i);
+  }, [closing, exiting, focusShowId, visible]);
 
   /** One show per step, landing on a whole index even mid-animation. */
   const stepBy = useCallback(
@@ -341,10 +358,13 @@ export function InstallationGallery({
           {poses.map((pose) => {
             const show = INSTALLATION_SHOWS[pose.showIndex]!;
             const { w, h } = cardSizeForShow(show, pose.scale);
+            const fade = fadeForDistance(pose.delta);
             const style: CSSProperties = {
               width: w,
               height: h,
               zIndex: pose.z,
+              ["--card-fade" as string]: fade,
+              pointerEvents: fade < 0.05 ? "none" : undefined,
               transform: `translate(-50%, calc(-50% + ${pose.y}px))`,
             };
             return (
