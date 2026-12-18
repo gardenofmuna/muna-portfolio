@@ -201,15 +201,21 @@
 }
 
 .cv-sheet[data-moving] .cv-sheet__shadow,
-.cv-sheet[data-moving] .cv-sheet__mover,
 .cv-sheet[data-moving] .cv-pane__sheen {
   will-change: transform, opacity;
 }
 
-/* One cached texture for the pink sheet while it curls. The mover's 3D
-   transform then only composites that texture. Removed with data-moving
-   so resting text stays sharp. */
-.cv-sheet[data-moving] .cv-sheet__mover > .cv-pane {
+/* Safari only: one cached texture for the pink sheet while it curls, so
+   the mover's 3D transform just composites it. Chrome draws that texture
+   at the sheet's small starting size (scale 0.41) and stretches it as the
+   sheet grows, which is the blur; it then sharpens when the layer drops at
+   rest. Without the cache Chrome redraws the type at each size, so it
+   stays sharp the whole way. */
+.cv-sheet[data-safari][data-moving] .cv-sheet__mover {
+  will-change: transform, opacity;
+}
+
+.cv-sheet[data-safari][data-moving] .cv-sheet__mover > .cv-pane {
   transform: translate3d(0, 0, 0);
 }
 
